@@ -8,14 +8,19 @@ function areaText(key,val,label=fields[key],required=false){
  return `<label class="span">${label}<textarea rows="2" name="${key}" ${required?'required':''}>${esc(val)}</textarea></label>`;
 }
 const photoInput=()=>'<label class="span">Myndir (valfrjálst)<input type="file" accept="image/*" name="photos" multiple></label>';
-function register(){
- popup('Skrá atvik',`<form id="newForm" class="pad" onsubmit="newRecord(event)">
+function register(selectedKind){
+ popup(selectedKind===undefined?'Skrá atvik':kinds[selectedKind],`<form id="newForm" class="pad" onsubmit="newRecord(event)">
  <div class="choices">${kinds.map((k,i)=>`<button type="button" onclick="chooseKind(${i})" aria-pressed="false" style="--c:${colors[i]}">${icon(glyphs[i],23)}${k}</button>`).join('')}</div>
  <input type="hidden" name="kind" value=""><div id="safety"></div>
  <div class="formgrid">${selectField('area',areas,state.lastArea||areas[0],fields.area,true)}${input('count','','number',fields.count,true)}
  <div id="details" class="span">${areaText('desc','','Hvað gerðist?',true)}</div>
  ${photoInput()}</div><p class="muted">${people[0]} · Skráningartími vistast sjálfkrafa.</p>
- <button class="primary tall" type="submit">${icon('Save')} ${online()?'Skrá atvik':'Vista í biðröð'}</button></form>`);
+ <button class="primary tall" type="submit">${icon('Save')} <span id="submitLabel">${online()?'Skrá atvik':'Vista í biðröð'}</span></button></form>`);
+ if(selectedKind!==undefined){
+  chooseKind(selectedKind);
+  dirty=false;
+  $('newForm').elements.count.setAttribute('inputmode','numeric');
+ }
 }
 function chooseKind(i){
  dirty=true;
@@ -52,7 +57,7 @@ function refRow(ref=''){
  const type=refTypes.find(x=>ref.startsWith(x+'-'))||'RFI';
  return `<div class="row ref"><select aria-label="Tegund máls" name="refType">${opts(refTypes,type)}</select><input aria-label="Málsnúmer" name="refNumber" placeholder="Málsnúmer" value="${esc(ref.slice(type.length+1))}"><button type="button" aria-label="Fjarlægja tengingu" onclick="this.parentNode.remove();dirty=true">${icon('Trash2')}</button></div>`;
 }
-function history(r){
+function recordHistory(r){
  return `<div class="pad"><h3>Frumskráning</h3><div class="original"><b>${esc(r.author)} · ${stamp(r.created)}</b>
  <p>${kinds[r.original.kind]} · ${esc(r.original.area)} · ${r.original.count} starfsm.</p>
  ${esc(r.original.safety)} ${esc(r.original.desc)}
@@ -71,7 +76,7 @@ function review(id){
  <small>Skráð í síma ${stamp(r.created)} · Móttekið ${stamp(r.received)}</small>
  <p>${esc(r.desc)||esc(r.safety)}</p><div class="photos">${photos(r)}</div></div>
  <div class="tabs">${btn('Yfirferð','tab(0)','ClipboardCheck','active')}${btn('Breytingasaga ('+r.history.length+')','tab(1)','History')}</div>
- <div id="historyPanel" hidden>${history(r)}</div>
+ <div id="historyPanel" hidden>${recordHistory(r)}</div>
  <form id="reviewForm" oninput="liveImpact()" onsubmit="saveReview(event,${id})">
  <button type="submit" hidden disabled></button>
  <div class="pad">
@@ -160,9 +165,24 @@ function resetDemo(){
  if(confirm('Endurstilla öll sýnigögn? Færslum, myndum og breytingum í þessari sýniútgáfu verður eytt.'))commit(s=>{s.rows=samples();s.requireLead=false;s.types=initialTypes;s.mode='Valmynd';s.lastArea=areas[0];s.sampleDay=today()},'Sýnigögn endurstillt',()=>{range='14';page=0;clearFilters()});
 }
 window.addEventListener('online',sync);window.addEventListener('offline',sync);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state&&state.rows.some(r=>!r.received))sync()});
+async function refreshProject(){
+ if(!state||busy||document.hidden||modal.open)return;
+ try{await transact();await sync()}catch(error){notify(error.message)}
+}
+document.addEventListener('visibilitychange',refreshProject);
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshProject()});
 async function start(){
- try{await openDb();await transact();if(state.revision===1&&state.sampleDay!==today())await transact(s=>{s.rows=samples();s.sampleDay=today();s.revision=0});await sync()}
+ try{
+  await openDb();
+  await transact();
+  if(state.revision===1&&state.sampleDay!==today())await transact(s=>{s.rows=samples();s.sampleDay=today();s.revision=0});
+  await sync();
+  if(!document.body.classList.contains('field-view')&&location.hash.startsWith('#EVT-')){
+   const item=received().find(r=>uid(r)===location.hash.slice(1));
+   window.history.replaceState(null,'',location.pathname+location.search);
+   if(item)review(item.id);
+  }
+ }
  catch(error){$('shell').innerHTML='<p class="pad">Ekki tókst að opna gagnageymslu. Opnaðu skrána í Edge eða Chrome og leyfðu staðbundna vistun.</p>';console.error(error)}
 }
 start();

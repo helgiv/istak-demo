@@ -1,0 +1,42 @@
+.field-view{--max:560px}
+.field-top{background:var(--nav);color:white}
+.field-top .line,.field-main{max-width:var(--max);margin:auto;padding:0 18px}
+.field-top .brand{height:64px;font-size:23px;padding:0}
+.field-top .mark{scale:.83}
+.signal{color:white;background:#ffffff0e;border-color:#ffffff30;border-radius:30px;padding:10px 14px}
+.signal:hover{background:#ffffff22}
+.signal svg{color:#74dfcc}
+.field-main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.job{margin:18px 0 22px;font-weight:600;font-size:15px}
+.job small{font-size:13px;font-weight:400}
+.field-main h1{margin:0 0 16px;font-size:30px}
+.field-choices{display:grid;gap:10px}
+.choice,.field-row{justify-content:flex-start;width:100%;text-align:left}
+.choice{border-radius:14px;gap:15px;min-height:80px;padding:15px;font-size:18px;box-shadow:0 2px 4px #11233b05;border-color:var(--line)}
+.choice:last-child{margin-top:6px;border-color:#dfd1ef;background:#fbf9ff}
+.choice:active,.choice:hover{background:#e8eff9}
+.symbol{border-radius:12px;display:grid;place-items:center;flex:none;width:48px;height:48px}
+.field-view small{font-weight:400}
+.field-main button small{display:block;margin-top:2px}
+.today{margin:24px 0 12px}
+.field-row{justify-content:space-between;padding:14px;border:0;border-radius:0;font-size:15px;gap:6px}
+.field-row+.field-row{border-top:1px solid var(--line)}
+.field-row small{font-size:13px}
+.right{text-align:right;font-size:13px;color:var(--blue)}
+.empty{padding:5px 15px;color:var(--muted);font-size:14px}
+.supervisor{margin-top:18px;display:flex;gap:9px;align-items:center;justify-content:center;color:var(--blue);font-size:15px;font-weight:600;text-decoration:none;min-height:46px}
+.field-view footer{margin-top:7px}
+.field-view dialog{width:min(94vw,530px)}
+.field-view #newForm .choices{display:none}
+.field-view #newForm input,.field-view #newForm select{min-height:48px}
+.field-view #newForm input[type=checkbox]{min-height:0}
+.field-view #newForm input[type=file]{font-size:14px}
+.field-view #newForm textarea{min-height:92px}
+.field-view .modalhead{flex-wrap:nowrap}
+.field-view .tall{font-size:17px;margin-top:8px}
+@media(max-width:375px){
+ .field-main,.field-top .line{padding-inline:12px}
+ .choice{padding:12px;gap:10px;font-size:17px}
+ .choice small,.job{font-size:13px}
+ .field-view .formgrid{grid-template-columns:1fr}
+}

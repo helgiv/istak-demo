@@ -63,6 +63,7 @@ function period(){
  return `<div class="period">${icon('CalendarDays')}<select aria-label="Tímabil" onchange="range=this.value;render()">${[['1','Í dag'],['7','Síðustu 7 dagar'],['14','Síðustu 14 dagar'],['30','Síðustu 30 dagar'],['all','Allur tíminn'],['custom','Velja tímabil']].map(a=>option(a[0],a[1],range)).join('')}</select></div>`;
 }
 function render(){
+ if(document.body.classList.contains('field-view'))return renderField();
  const data=filtered(),pending=state.rows.filter(r=>!r.received);
  const [start,end]=dates();
  const title=['Yfirlit verkstjóra','Atvikaskrá','Dagslokayfirferð','Greining atvika','Stillingar verkefnis'][page];
@@ -70,6 +71,7 @@ function render(){
  <div class="brand"><span class="mark"><i></i><i></i><i></i></span>ÍSTAK</div>
  <div class="project"><small>VERKEFNI</small><div>${icon('Building2',20)}<div>Sundahöfn<small>Áfangi 2</small></div></div></div>
  <nav>${pages.map((p,i)=>btn(p,'go('+i+')',navigation[i],i===page?'on':'')).join('')}</nav>
+ <a href="./simi/" class="field-link">${icon('HardHat')} Skráning í síma</a>
  <div class="bottom"><div class="profile"><b>AB</b><div>Anna Björk<small>Verkstjóri</small></div></div></div></aside>
  <main><header class="line"><div class="row"><button class="plain mobile" aria-label="Valmynd" onclick="$('side').classList.toggle('visible')">${icon('Menu',24)}</button>
  <span class="crumb">Verkstaður ${icon('ChevronRight',15)}</span><b>${pages[page]}</b></div>

@@ -1,4 +1,6 @@
 *{box-sizing:border-box}
+.field-link{display:flex;align-items:center;gap:14px;padding:13px 15px;color:#c7d2e3;text-decoration:none;font-size:15px;font-weight:500;border-radius:8px}
+.field-link:hover{background:#223957}
 .pie{cursor:pointer}
 #live,#dialogNotice{padding:12px 14px;border-radius:8px;background:#ebf3ff;color:#214b86;font-weight:600;font-size:14px}
 #dialogNotice{position:sticky;top:68px;background:#fff0ce;color:#873d0b;z-index:1}
