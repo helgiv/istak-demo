@@ -2,17 +2,17 @@ function present(index=0){
  const rows=filtered(),cases=grouped(rows,'ref');
  if(!cases.length)return notify('Engin tengd mál á tímabilinu. Veldu lengra tímabil.');
  const [name,linked]=cases[index];
- const total=sum(rows,hours),impact=sum(linked,hours);
+ const total=sum(rows,lostHours),impact=sum(linked,lostHours);
  const ratio=total?Math.round(1000*impact/total)/10:0;
  const shown=grouped(linked,'area');
  const peak=Math.max(1,...shown.map(([,r])=>r.length));
  const [a,b]=dates();
- popup('Sundahöfn · '+(a?date(a):'Upphaf')+' – '+(b?date(b):'í dag'),`<div class="storyinner">
+ popup('Landspítalinn - Áfangi 2 · '+(a?date(a):'Upphaf')+' – '+(b?date(b):'í dag'),`<div class="storyinner">
  <div class="storytop"><div><small>TENGT MÁL</small><h1>${esc(name)}</h1></div>
  <select aria-label="Velja mál" onchange="present(+this.value)">${opts(cases.map(([key])=>key),index,true)}</select></div>
  <div class="storygrid"><div>
  <div class="big">${total?num(ratio)+'%':'—'}</div>
- <h2>af skráðum mannstundum í fullu stoppi tengjast þessu máli</h2>
+ <h2>af heildartímatapi tengjast þessu máli</h2>
  <div class="proportion"><i style="width:${ratio}%"></i></div>
  <p>${num(impact)} af ${num(total)} mannstundum á tímabilinu</p>
  </div><div class="storyareas"><h2>${linked.length} af ${rows.length} atvikum</h2>

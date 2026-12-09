@@ -13,21 +13,24 @@ const uid=r=>'EVT-'+String(r.id).padStart(6,'0');
 // Persisted kind IDs stay stable even when the display order changes.
 const kinds=['Vinnustopp','Hægari vinna','Vinnustopp og færsla','Öryggistilvik','Umframvinna','Annað'];
 const productionKinds=[1,0,2,4,5];
+const showSafety=false;
+const visibleKinds=showSafety?[...productionKinds,3]:productionKinds;
+const visibleRows=()=>state.rows.filter(r=>visibleKinds.includes(r.kind));
 const colors=['#ea642b','#4276d8','#16a398','#9b70c9','#b8790f','#64748b'];
 const glyphs=['OctagonPause','Gauge','ArrowLeftRight','ShieldAlert','Clock3','Ellipsis'];
-const brand='<span class="mark"><i></i><i></i><i></i></span>ÍSTAK <span class="brand-name">| Flæðisskrá</span>';
+const brand='<span class="mark"><i></i><i></i><i></i></span>ÍSTAK <span class="brand-name">| Truflunarskrá</span>';
 const statusNames=['Nýtt','Staðfest af hópstjóra','Þarf upplýsingar','Samþykkt','Hafnað','Lokað'];
 const areas=['S2.2H.N.201','S2.2H.S.218','S1.1H.C.109','S1.1H.M.116','S3.1H.N.104','S3.2H.M.223'];
 const areaLabel=r=>r.area||'LBS vantar';
-const allAreas=()=>[...new Set(state.rows.map(areaLabel))].sort((a,b)=>a.localeCompare(b,'is',{numeric:true}));
+const allAreas=()=>[...new Set(visibleRows().map(areaLabel))].sort((a,b)=>a.localeCompare(b,'is',{numeric:true}));
 const isStop=r=>r.kind===0||r.kind===2;
 function approvalBonus(r){
  return r.status===3||(r.status===5&&!r.reason)||r.history.some(h=>h.diff.some(([key,,v])=>key==='status'&&v===statusNames[3]));
 }
 const earned=r=>1+Number(approvalBonus(r));
-function totalTime(duration,efficiency){
- if(duration===''||efficiency==='')return '';
- return Number((duration*efficiency/100).toFixed(9));
+function timeLoss({count,duration,efficiency}){
+ if(!count||duration===''||efficiency==='')return '';
+ return Number((count*duration*(1-efficiency/100)).toFixed(9));
 }
 const hoursText=value=>Number(value).toLocaleString('de-DE',{maximumFractionDigits:6});
 function legacyFields(r){
@@ -67,6 +70,7 @@ function changes(r,values,by,action,when=now()){
 }
 function create(id,data,created,author,received,photos=[]){
  const original={...empty(),...data};
+ if(isStop(original))original.efficiency=0;
  return {...original,original,id,author,created,received,photos,history:[]};
 }
 function samples(){
@@ -103,7 +107,7 @@ function samples(){
 }
 let state,db,busy=false,disconnected=sessionStorage.getItem('istakOffline')==='yes';
 const online=()=>navigator.onLine&&!disconnected;
-const sorted=()=>[...state.rows].sort((a,b)=>b.created.localeCompare(a.created)||b.id-a.id);
+const sorted=()=>visibleRows().sort((a,b)=>b.created.localeCompare(a.created)||b.id-a.id);
 const received=()=>sorted().filter(r=>r.received);
 function openDb(){
  return new Promise((ok,fail)=>{
@@ -119,7 +123,11 @@ async function transact(edit){
   let updated;
   const get=store.get('project');get.onsuccess=()=>{
    updated=get.result||{rows:samples(),sampleDay:today(),types:initialTypes,requireLead:false,mode:'Valmynd',revision:0};
-   updated.rows.forEach(legacyFields);
+   for(const row of updated.rows){
+    legacyFields(row);
+    // Older drafts used 100% as the default even when work was stopped.
+    if(isStop(row)&&row.full===''&&row.slow==='')row.efficiency=0;
+   }
    if(edit&&state&&updated.revision!==state.revision){tx.abort();return}
    if(edit)edit(updated);
    if(edit||!get.result){updated.revision++;store.put(updated,'project')}

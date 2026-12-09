@@ -8,7 +8,7 @@ const descriptions = [
 ];
 
 function rewards(){
- const mine=state.rows.filter(r=>r.author===people[0]);
+ const mine=visibleRows().filter(r=>r.author===people[0]);
  const approved=mine.filter(approvalBonus).length;
  popup('Mín prik',`<div class="pad">
   <div class="reward-total">${mine.length+approved} prik</div>
@@ -50,11 +50,11 @@ function renderField() {
    </div>
   </div>
   <main class="field-main">
-   <div class="line job"><span class="row">${icon('Building2')} Sundahöfn · Áfangi 2</span><small>Sýniútgáfa</small></div>
+   <div class="line job"><span class="row">${icon('Building2')} Landspítalinn - Áfangi 2</span><small>Sýniútgáfa</small></div>
    <div class="line field-title"><h1>Skrá atvik</h1>
    <button class="prik" onclick="rewards()">${icon('BadgeCheck')} ${sum(mine,earned)} prik</button></div>
    <div class="field-choices">${productionKinds.map(i=>fieldChoice(kinds[i],i)).join('')}</div>
-   <button class="safety-link" onclick="register(3)">${icon('ShieldAlert',21)} Skrá öryggistilvik</button>
+   ${showSafety?`<button class="safety-link" onclick="register(3)">${icon('ShieldAlert',21)} Skrá öryggistilvik</button>`:''}
    ${pending?btn('Í bið á þessu tæki · '+pending,'connection()','CloudOff','notice'):''}
    <div class="line today"><h2>Mín atvik</h2><small>${date(today())}</small></div>
    <section class="card">${recent.map(fieldRow).join('')||'<p class="empty">Engin atvik skráð í dag.</p>'}</section>

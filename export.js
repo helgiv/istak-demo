@@ -4,14 +4,14 @@ function exportDialog(){
  ${rows.length?btn('Excel (.xlsx)',"downloadRows('xlsx')",'FileSpreadsheet','primary')+btn('CSV',"downloadRows('csv')",'Download')+btn('Prenta yfirlit','dismiss(true);window.print()','Printer'):''}</div></div>`);
 }
 function dataGrid(rows){
- const keys=Object.keys(fields).filter(k=>!['full','slow'].includes(k));
+ const keys=Object.keys(fields).filter(k=>!['full','slow'].includes(k)&&(showSafety||k!=='safety'));
  const numeric=['count','duration','efficiency','lifts'];
  const headers=['Auðkenni','Skrásetjari','Skráð í síma (UTC)','Móttekið (UTC)','Upphaflegur fjöldi','Upphafleg lýsing','Upphaflegt svæði','Upphafleg tegund',
-  'Stöng','Hæð','Svæði','Herbergi',...keys.map(k=>fields[k]),'Heildartími (klst.)','Afkastatap á mann (klst.)','Skæralyftustundir','Mannstundir í stoppi','Fjöldi mynda','Eldra stopp (mín.)','Eldri hægari vinna (mín.)'];
+  'Stöng','Hæð','Svæði','Herbergi',...keys.map(k=>fields[k]),'Heildartímatap (klst.)','Tímatap á mann (klst.)','Skæralyftustundir','Mannstundir í stoppi','Fjöldi mynda','Eldra stopp (mín.)','Eldri hægari vinna (mín.)'];
  return [headers,...rows.map(r=>{
-  const total=totalTime(r.duration,r.efficiency);
+  const total=timeLoss(r);
   return [uid(r),r.author,stamp(r.created),stamp(r.received),r.original.count,r.original.desc,r.original.area,originalKind(r),
-   ...splitArea(r.area),...keys.map(k=>numeric.includes(k)?r[k]:display(k,r[k])),total,total===''?'':Number((r.duration-total).toFixed(9)),liftHours(r),hours(r),r.photos.length,r.full,r.slow];
+   ...splitArea(r.area),...keys.map(k=>numeric.includes(k)?r[k]:display(k,r[k])),total,total===''?'':Number((total/r.count).toFixed(9)),liftHours(r),stopHours(r),r.photos.length,r.full,r.slow];
  })];
 }
 function historyGrid(rows){

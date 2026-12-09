@@ -4,12 +4,14 @@ aside .brand{font-size:21px;gap:6px;padding-left:4px}
 aside .mark{zoom:.72}
 .lbs-grid,.time-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
 .time-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.lbs-grid small{font-size:12px;font-weight:400}
+.time-grid input[readonly]{background:#f1f4f8;color:#445773}
 .location,.lbs-optional{font-size:14px;background:#f5f8fc;border-radius:9px;padding:13px}
 .lbs-optional summary{cursor:pointer;font-weight:600;color:#2256a5;padding:4px}
 .lbs-grid select{padding-left:7px;padding-right:26px;background-position:right 6px center}
 #newForm .lbs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #totalTime{display:block;background:#edf6ef;color:#11674f;font-size:17px;font-weight:700;padding:10px 12px;border-radius:7px;margin-top:6px;overflow-wrap:anywhere}
-.analysis .heat{grid-template-columns:minmax(88px,2.5fr) repeat(6,minmax(0,1fr));gap:4px}
+.analysis .heat{grid-template-columns:minmax(88px,2.5fr) repeat(var(--kind-count),minmax(0,1fr));gap:4px}
 .analysis .heat b{overflow-wrap:anywhere;font-size:13px}
 .analysis .heat button{padding-inline:0}
 .lift-card{margin-bottom:18px}

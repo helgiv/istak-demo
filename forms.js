@@ -22,7 +22,7 @@ function lbsFields(code='',prefix=''){
   ${selectField(prefix+'wing',wings,wing,'Stöng')}
   ${selectField(prefix+'floor',floors,floor,'Hæð')}
   ${selectField(prefix+'zone',choices,zone,'Svæði')}
-  <label>Herbergi<input name="${prefix}room" maxlength="40" value="${esc(room)}" placeholder="Kóði" autocomplete="off"></label>
+  <label>Herbergi <small>(valfrjálst)</small><input name="${prefix}room" maxlength="40" value="${esc(room)}" placeholder="Kóði" autocomplete="off"></label>
  </div>`;
 }
 function locationCode(f,prefix='',previous=''){
@@ -31,12 +31,14 @@ function locationCode(f,prefix='',previous=''){
  if(parts.every((v,i)=>v===oldParts[i]))return previous;
  if(!parts.some(Boolean))return '';
  const [wing,floor,zone,room]=parts;
- return [wing&&'S'+wing,floor&&(/^\d+$/.test(floor)?floor+'H':floor),zone,room].map(v=>v||'–').join('.');
+ const components=[wing&&'S'+wing,floor&&(/^\d+$/.test(floor)?floor+'H':floor),zone];
+ if(room)components.push(room);
+ return components.map(v=>v||'–').join('.');
 }
 function timeInputs(r){
  const decimal=(key,value)=>`<label>${fields[key]}<input type="text" inputmode="decimal" name="${key}" value="${String(value).replace('.',',')}" placeholder="${key==='duration'?'0,5':'Óskráð'}"></label>`;
  return `<div class="time-grid span">${decimal('duration',r.duration)}${decimal('efficiency',r.efficiency)}
-  <label>Heildartími (klst.)<output id="totalTime" aria-live="polite"></output></label></div>
+  <label>Heildartímatap (klst.)<output id="totalTime" aria-live="polite"></output></label></div>
   <div id="live" class="span"></div>
   ${r.full!==''||r.slow!==''?`<small class="span">Eldri tímaskráning · Fullt stopp ${r.full||0} mín. · Hægari vinna ${r.slow||0} mín.</small>`:''}`;
 }
@@ -52,17 +54,30 @@ function timeValues(form){
  if(efficiency!==''&&(!Number.isFinite(efficiency)||efficiency<0||efficiency>100))return {error:'Afköst þurfa að vera á bilinu 0–100%.'};
  return {duration,efficiency};
 }
+function updateEfficiency(form,initial=false){
+ const input=form.elements.efficiency;
+ const stopped=isStop({kind:Number(form.elements.kind.value)});
+ if(stopped&&!input.readOnly){
+  input.dataset.previous=initial?'100':input.value;
+  input.value='0';
+ }else if(!stopped&&input.readOnly){
+  input.value=input.dataset.previous;
+ }
+ input.readOnly=stopped;
+ liveImpact();
+}
 function liveImpact(){
  const form=$('reviewForm');
  const {duration,efficiency,error}=timeValues(form);
- const total=error?'':totalTime(duration,efficiency);
+ const count=form.elements.count.valueAsNumber;
+ const total=error||!form.elements.count.validity.valid?'':timeLoss({count,duration,efficiency});
  $('totalTime').textContent=total===''?'—':hoursText(total);
- $('live').textContent=error||(total===''?'Heildartími = tímalengd × afköst / 100.':
-  `${hoursText(duration)} klst. × ${hoursText(efficiency)}% = ${hoursText(total)} klst. · Afkastatap ${hoursText(duration-total)} klst. á mann`);
+ $('live').textContent=error||(total===''?'Heildartímatap = fjöldi starfsmanna × tímalengd × (1 − afköst / 100).':
+  `${count} × ${hoursText(duration)} klst. × (1 − ${hoursText(efficiency)}%) = ${hoursText(total)} klst. · ${hoursText(total/count)} klst. á mann`);
 }
 function register(selectedKind){
  popup(selectedKind===undefined?'Skrá atvik':kinds[selectedKind],`<form id="newForm" class="pad" onsubmit="newRecord(event)">
- <div class="choices">${[...productionKinds,3].map(i=>`<button type="button" data-kind="${i}" onclick="chooseKind(${i})" aria-pressed="false" style="--c:${colors[i]}">${icon(glyphs[i],23)}${kinds[i]}</button>`).join('')}</div>
+ <div class="choices">${visibleKinds.map(i=>`<button type="button" data-kind="${i}" onclick="chooseKind(${i})" aria-pressed="false" style="--c:${colors[i]}">${icon(glyphs[i],23)}${kinds[i]}</button>`).join('')}</div>
  <input type="hidden" name="kind" value=""><div id="safety"></div>
  <div class="formgrid"><div class="span">${input('count','','number','Fjöldi starfsmanna',true)}</div>
  <div id="details" class="span">${areaText('desc','','Hvað gerðist?',true)}</div>
@@ -92,7 +107,7 @@ function toggleDescription(){
 async function newRecord(e){
  e.preventDefault();
  const f=new FormData(e.target),kind=f.get('kind'),safety=f.getAll('safety').join(', ');
- if(!kind)return notify('Veldu tegund atviks.');
+ if(!kind||!visibleKinds.includes(+kind))return notify('Veldu tegund atviks.');
  if(kind==='3'&&!safety)return notify('Veldu öryggisflokk.');
  const desc=$('details').hidden?'':f.get('desc').trim();
  if(e.target.elements.desc.required&&!desc)return notify('Skráðu stutta lýsingu.');
@@ -138,7 +153,7 @@ function review(id){
  ${r.answer&&r.status!==2?`<p>Svar skrásetjara · ${esc(r.answer)}</p>`:''}
  <fieldset ${done||r.status===2?'disabled':''}>
  <h3>Atvik og tímaáhrif</h3><div class="formgrid">
- ${r.kind===3?input('safety',r.safety,'text','Öryggisflokkur',true):`<label>Tegund<select name="kind">${productionKinds.map(i=>option(i,kinds[i],r.kind)).join('')}</select></label>`}
+ ${r.kind===3?input('safety',r.safety,'text','Öryggisflokkur',true):`<label>Tegund<select name="kind" onchange="updateEfficiency(this.form)">${productionKinds.map(i=>option(i,kinds[i],r.kind)).join('')}</select></label>`}
  ${selectField('cause',causes,r.cause)}
  <div class="span location"><b>LBS-svæði</b> · fyllist út fyrir samþykki${lbsFields(r.area)}</div>
  ${areaText('desc',r.desc,'Lýsing á atviki',r.kind!==3)}
@@ -160,7 +175,8 @@ function review(id){
  r.status===2?action('reply','Svara og senda aftur','primary'):
  action('save','Vista')+action('ask','Óska upplýsinga')+(must?'':action('reject','Hafna','danger')+action('approve','Samþykkja','primary'))}
  </div></form>`,true);
- liveImpact();
+ if(r.kind===3)liveImpact();
+ else updateEfficiency($('reviewForm'),true);
 }
 async function saveReview(e,id){
  e.preventDefault();
@@ -175,9 +191,9 @@ async function saveReview(e,id){
   }
   if(old.kind!==3&&!values.desc)return notify('Lýsing þarf að fylgja atvikinu.');
   values.area=locationCode(f,'',old.area);
-  if(a==='approve'&&!splitArea(values.area).every(Boolean)){
-   notify('Fylltu út stöng, hæð, svæði og herbergi fyrir samþykki.');
-   const missing=['wing','floor','zone','room'].find(k=>!f.get(k).trim()||f.get(k).trim()==='–');
+  if(a==='approve'&&!splitArea(values.area).slice(0,3).every(Boolean)){
+   notify('Fylltu út stöng, hæð og svæði fyrir samþykki.');
+   const missing=['wing','floor','zone'].find(k=>!f.get(k).trim()||f.get(k).trim()==='–');
    if(missing)form.elements[missing].focus();
    return;
   }
@@ -185,7 +201,7 @@ async function saveReview(e,id){
   if(timing.error)return notify(timing.error);
   if(timing.efficiency===''&&(old.efficiency!==''||a==='approve'))return notify('Skráðu afköst á bilinu 0–100%.');
   values.duration=timing.duration;
-  values.efficiency=timing.efficiency;
+  values.efficiency=isStop(values)?0:timing.efficiency;
   values.moved=f.has('moved');
   values.to=values.moved?locationCode(f,'to',old.to):'';
   if(values.to&&values.to===values.area)return notify('Veldu annað áfangasvæði.');
@@ -213,15 +229,16 @@ function typeFields(t){
 function settings(){
  return `<form class="card pad" onsubmit="saveSettings(event)"><h2>Ábyrgðarkeðja</h2>
  <label class="tick"><input type="checkbox" name="lead" ${state.requireLead?'checked':''}>Krefjast yfirferðar hópstjóra fyrir afgreiðslu verkstjóra</label>
- <h3>Tegundir öryggistilvika</h3>${selectField('mode',['Valmynd','Gátreitir'],state.mode,'Val á tegund',true)}
+ ${showSafety?`<h3>Tegundir öryggistilvika</h3>${selectField('mode',['Valmynd','Gátreitir'],state.mode,'Val á tegund',true)}
  <div id="types">${state.types.map(typeFields).join('')}</div>
- ${btn('Nýr flokkur',"$('types').insertAdjacentHTML('beforeend',typeFields({name:'',active:true,text:true}))",'Plus')}
+ ${btn('Nýr flokkur',"$('types').insertAdjacentHTML('beforeend',typeFields({name:'',active:true,text:true}))",'Plus')}`:''}
  <button class="primary">Vista stillingar</button></form>
  <section class="card pad"><h2>Sýniútgáfa</h2><p>Allar færslur og myndir vistast í þessum vafra. Hlutverk og móttaka netþjóns eru hermd.</p>
  ${btn('Endurstilla sýnigögn','resetDemo()','RefreshCw')}</section>`;
 }
 function saveSettings(e){
  e.preventDefault();const f=new FormData(e.target);
+ if(!showSafety)return commit(s=>{s.requireLead=f.has('lead')},'Stillingar vistaðar');
  const types=[...e.target.querySelectorAll('.typeRow')].map(div=>{
  const [name,active,text,required]=div.querySelectorAll('input');
  return {name:name.value.trim(),active:active.checked,text:text.checked||required.checked,required:required.checked};
