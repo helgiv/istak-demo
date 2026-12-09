@@ -4,7 +4,16 @@ let page=0,range='14',from='',until='',filters={},query='',expanded=false,metric
 const modal=$('modal');
 const sum=(arr,fn)=>arr.reduce((n,r)=>n+Number(fn(r)||0),0);
 const active=r=>r.status!==4&&!(r.status===5&&r.reason);
-const hours=r=>active(r)?r.count*r.full/60:0;
+function eventTime(r,minutes,applicable){
+ if(!active(r))return 0;
+ // Preserve both recorded intervals on older incidents until their duration is revised.
+ if((r.full!==''||r.slow!=='')&&r.duration===(Number(r.full)+Number(r.slow))/60)return Number(minutes)/60;
+ return applicable?Number(r.duration):0;
+}
+const stopTime=r=>eventTime(r,r.full,isStop(r));
+const hours=r=>r.count*stopTime(r);
+const liftHours=r=>active(r)?r.lifts*Number(r.duration):0;
+const slowTime=r=>eventTime(r,r.slow,r.kind===1);
 const waiting=r=>r.status<3;
 const selectedDays=()=>page===2?'1':range;
 function dates(){
@@ -19,8 +28,9 @@ function matches(r){
  for(const [key,val] of Object.entries(filters)){
   if(val===''||!val?.length&&typeof val!=='number')continue;
   if(key==='open'){if(!waiting(r))return false}
+  else if(key==='stops'){if(!isStop(r))return false}
   else if(key==='stoppage'){if(!hours(r))return false}
-  else if(key==='area'){if(!val.includes(r.area))return false}
+  else if(key==='area'){if(!val.includes(areaLabel(r)))return false}
   else if(key==='refExact'){if(!r.refs.includes(val))return false}
   else if(key==='ref'){if(!r.refs.some(v=>v.toLowerCase().includes(val.toLowerCase())))return false}
   else if(key==='moved'){if(String(+r.moved)!==val)return false}
@@ -68,13 +78,13 @@ function render(){
  const [start,end]=dates();
  const title=['Yfirlit verkstjóra','Atvikaskrá','Dagslokayfirferð','Greining atvika','Stillingar verkefnis'][page];
  $('shell').innerHTML=`<aside id="side">
- <div class="brand"><span class="mark"><i></i><i></i><i></i></span>ÍSTAK</div>
+ <div class="brand">${brand}</div>
  <div class="project"><small>VERKEFNI</small><div>${icon('Building2',20)}<div>Sundahöfn<small>Áfangi 2</small></div></div></div>
  <nav>${pages.map((p,i)=>btn(p,'go('+i+')',navigation[i],i===page?'on':'')).join('')}</nav>
  <a href="./simi/" class="field-link">${icon('HardHat')} Skráning í síma</a>
  <div class="bottom"><div class="profile"><b>AB</b><div>Anna Björk<small>Verkstjóri</small></div></div></div></aside>
  <main><header class="line"><div class="row"><button class="plain mobile" aria-label="Valmynd" onclick="$('side').classList.toggle('visible')">${icon('Menu',24)}</button>
- <span class="crumb">Verkstaður ${icon('ChevronRight',15)}</span><b>${pages[page]}</b></div>
+ <span class="crumb">ÍSTAK | Flæðisskrá ${icon('ChevronRight',15)}</span><b>${pages[page]}</b></div>
  <div class="row"><button aria-label="Tenging og biðröð" class="plain network ${online()?'':'offline'}" onclick="connection()">${icon(online()?'Wifi':'WifiOff',17)}${pending.length?pending.length+' í bið':online()?'Í sambandi':'Án sambands'}</button><span class="demo">Sýniútgáfa</span>${[0,3].includes(page)?btn('Kynning','present()','Presentation','presentBtn'):''}
  ${btn('Skrá atvik','register()','Plus','primary')}</div></header>
  <div class="content"><div class="line title"><div><h1>${title}</h1><div class="muted">${page===4?'Sundahöfn · Áfangi 2':start===end&&start?date(start):start&&end?date(start)+' – '+date(end):'Öll skráð tímabil'}</div></div>
@@ -93,7 +103,7 @@ function toggleConnection(){
 function connection(){
  popup('Tenging og biðröð',`<div class="pad"><p>${online()?'Sýndarþjónn er tengdur.':'Færslur sendast sjálfkrafa þegar samband næst í opnum vafra.'}</p>
  ${btn(disconnected?'Endurheimta samband':'Líkja eftir sambandsleysi','toggleConnection()','Wifi','primary')}
- ${sorted().filter(r=>!r.received).map(r=>`<p>${esc(kinds[r.kind])} · ${esc(r.area)}<br>${esc(r.desc)}<br>${stamp(r.created)} · Bíður sendingar</p>`).join('')}</div>`)
+ ${sorted().filter(r=>!r.received).map(r=>`<p>${esc(kinds[r.kind])} · ${esc(areaLabel(r))}<br>${esc(r.desc)}<br>${stamp(r.created)} · Bíður sendingar</p>`).join('')}</div>`)
 }
 function buckets(data){
  let [a,b]=dates();
@@ -116,8 +126,8 @@ function kpis(data){
  return '<div class="kpis">'+[
  ['Skráð atvik','ClipboardList','#386cce',r=>1,'{}','Skoða öll atvik'],
  ['Bíða afgreiðslu','Clock3','#df791f',r=>+waiting(r),'{open:1}','Ný, yfirfarin eða í fyrirspurn'],
- ['Vinnustopp','OctagonPause','#da5037',r=>+(r.kind===0),'{kind:0}','Skráð sem vinnustopp'],
- ['Mannstundir í stoppi','Users','#09867d',hours,'{stoppage:1}','Fjöldi × fullt stopp, án hafnaðra']
+ ['Vinnustopp','OctagonPause','#da5037',r=>+isStop(r),'{stops:1}','Vinnustopp með og án færslu'],
+ ['Mannstundir í stoppi','Users','#09867d',hours,'{stoppage:1}','Fjöldi × lengd vinnustopps, án hafnaðra']
  ].map(([label,glyph,c,f,target,hint])=>`<button class="card kpi" title="${hint}" onclick="drill(${target})"><span class="row"><span class="tile" style="color:${c};background:${c}14">${icon(glyph,19)}</span>${label}</span><div class="line"><strong>${num(sum(data,f))}</strong>${spark(bins.map(b=>sum(b.rows,f)),c)}</div></button>`).join('')+'</div>';
 }
 function trend(data){
@@ -133,7 +143,7 @@ function trend(data){
 function grouped(data,key){
  const groups=new Map();
  for(const r of data){
- const keys=key==='ref'?r.refs:[r[key]||'Óflokkað'];
+ const keys=key==='ref'?r.refs:[key==='area'?areaLabel(r):r[key]||'Óflokkað'];
  for(const val of new Set(keys)){if(!groups.has(val))groups.set(val,[]);groups.get(val).push(r)}
  }
  return [...groups].sort((a,b)=>b[1].length-a[1].length);
@@ -158,7 +168,7 @@ function table(data){
  if(!data.length)return '<p class="pad muted">Engin atvik fundust fyrir þetta tímabil og þessar síur.</p>';
  return `<div class="scroll"><table><thead><tr><th>Auðkenni</th><th>Dagur og tími</th><th>Atvik</th><th>Svæði</th><th>Fjöldi</th><th>Staða</th><th></th></tr></thead><tbody>${data.map(r=>`<tr tabindex="0" onclick="review(${r.id})" onkeydown="if(event.key==='Enter')review(${r.id})">
  <td class="id">${uid(r)}</td><td>${short(r.created)} <span class="muted">${r.created.slice(11,16)}</span></td><td><div class="row"><span class="kind" style="color:${colors[r.kind]}">${icon(glyphs[r.kind],18)}</span>${kinds[r.kind]}${r.photos.length?icon('Camera',15):''}</div></td>
- <td>${esc(r.area)}</td><td>${r.count}</td><td>${badge(r)}</td><td>${icon('ChevronRight',16)}</td></tr>`).join('')}</tbody></table></div>`;
+ <td>${esc(areaLabel(r))}</td><td>${r.count}</td><td>${badge(r)}</td><td>${icon('ChevronRight',16)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function filterSelect(k,label,arr,idx=false){
  return `<label>${label}<select onchange="filters['${k}']=this.value;updateList()">${option('','Allt',filters[k])}${opts(arr,filters[k],idx)}</select></label>`;
@@ -173,33 +183,33 @@ function filterPanel(){
  ${filterSelect('sub','Undirverktaki',[...subs,'Óflokkað'])}${filterSelect('phase','Verkþáttur',[...phases,'Óflokkað'])}
  ${filterSelect('moved','Færsla',['Nei','Já'],true)}
  <label>Málsnúmer<input value="${esc(filters.ref)}" placeholder="RFI-042" oninput="filters.ref=this.value;updateList()"></label>
- ${['count','full','slow'].map((k,i)=>`<label>${['Fjöldi','Fullt stopp (mín.)','Hægari vinna (mín.)'][i]}<div class="row">${['min','max'].map((m,j)=>`<input type="number" aria-label="${m+k}" min="0" value="${esc(filters[m+k])}" placeholder="${j?'Hámark':'Lágmark'}" oninput="filters['${m+k}']=this.value;updateList()">`).join('')}</div></label>`).join('')}
- <div class="span">LBS-svæði<div class="checks">${areas.map(a=>`<label><input type="checkbox" ${filters.area?.includes(a)?'checked':''} onchange="filters.area=Array.from(this.closest('.checks').querySelectorAll(':checked'),n=>n.value);updateList()" value="${a}">${a}</label>`).join('')}</div></div></div>`:''}
+ ${['count','duration','efficiency','lifts'].map((k,i)=>`<label>${['Fjöldi','Tímalengd (klst.)','Afköst (%)','Skæralyftur'][i]}<div class="row">${['min','max'].map((m,j)=>`<input type="number" aria-label="${m+k}" min="0" step="any" value="${esc(filters[m+k])}" placeholder="${j?'Hámark':'Lágmark'}" oninput="filters['${m+k}']=this.value;updateList()">`).join('')}</div></label>`).join('')}
+ <div class="span">LBS-svæði<div class="checks">${allAreas().map(a=>`<label><input type="checkbox" ${filters.area?.includes(a)?'checked':''} onchange="filters.area=Array.from(this.closest('.checks').querySelectorAll(':checked'),n=>n.value);updateList()" value="${esc(a)}">${esc(a)}</label>`).join('')}</div></div></div>`:''}
  <div id="chips">${chips()}</div>`;
 }
 function chips(){
- const names={open:'Bíða afgreiðslu',stoppage:'Mannstundir í stoppi',ref:'Mál',refExact:'Mál',...fields};
+ const names={stops:'Vinnustopp með og án færslu',open:'Bíða afgreiðslu',stoppage:'Mannstundir í stoppi',ref:'Mál',refExact:'Mál',...fields};
  return Object.entries(filters).filter(([,v])=>v!==''&&v!=null&&String(v).length).map(([k,v])=>{
  let label=names[k]||((k.startsWith('min')?'Lágmark · ':'Hámark · ')+fields[k.slice(3)]);
- if(!['open','stoppage'].includes(k))label+=' · '+(k==='moved'?+v?'Já':'Nei':display(k,v));
+ if(!['open','stoppage','stops'].includes(k))label+=' · '+(k==='moved'?+v?'Já':'Nei':display(k,v));
  return `<button class="chip" onclick="delete filters['${k}'];render()">${esc(label)} ${icon('X',14)}</button>`}).join('');
 }
 function registry(data){
  return `<section class="card">${filterPanel()}<div id="results">${results(data)}</div></section>`;
 }
 function results(data){
- return `<div class="line pad compact"><h2>${data.length} atvik</h2><span class="muted">${data.filter(waiting).length} bíða afgreiðslu · ${num(sum(data,hours))} mannstundir í stoppi</span></div>${table(data)}`;
+ return `<div class="line pad compact"><h2>${data.length} atvik</h2><span class="muted">${data.filter(waiting).length} bíða afgreiðslu · ${num(sum(data,liftHours))} skæralyftustundir · ${num(sum(data,hours))} mannstundir í stoppi</span></div>${table(data)}`;
 }
 function updateList(){$('results').innerHTML=results(filtered());$('chips').innerHTML=chips()}
 function analysis(data){
  const groups=grouped(data,group);
- const val=rows=>metric==='count'?rows.length:metric==='hours'?sum(rows,hours):rows.filter(r=>r.kind===0).length;
+ const val=rows=>metric==='count'?rows.length:metric==='hours'?sum(rows,hours):rows.filter(isStop).length;
  groups.sort((a,b)=>val(b[1])-val(a[1]));
  const cases=grouped(data,'ref');
  const top=cases[0];
  const areaRows=grouped(data,'area');
  const peak=Math.max(1,...areaRows.flatMap(([,rows])=>kinds.map((_,i)=>rows.filter(r=>r.kind===i).length)));
- return `<section class="callout line"><div><small>ENDURTEKIN MÁL</small><h2>${top?esc(top[0])+' · '+top[1].length+' atvik á '+new Set(top[1].map(r=>r.area)).size+' svæðum':'Engin tengd mál á tímabilinu'}</h2>
+ return `<section class="callout line"><div><small>ENDURTEKIN MÁL</small><h2>${top?esc(top[0])+' · '+top[1].length+' atvik á '+new Set(top[1].filter(r=>r.area).map(r=>r.area)).size+' svæðum':'Engin tengd mál á tímabilinu'}</h2>
  ${top?num(sum(top[1],hours))+' mannstundir í fullu stoppi':''}</div>${top?btn('Skoða atburðarás','caseView(0)','History'):''}</section>
  <div class="analysis"><section class="card pad"><h2>Hvar verða truflanirnar?</h2>
  <div class="row controls"><select aria-label="Flokkun" onchange="group=this.value;render()">${['cause','sub','team','phase','area','ref'].map(k=>option(k,k==='ref'?'Málsnúmer':fields[k],group)).join('')}</select>
@@ -207,23 +217,31 @@ function analysis(data){
  ${groups.map(([name,rows],i)=>`<button class="rank" onclick="rankDrill(${i})"><span class="line">${esc(name)}<b>${num(val(rows))}</b></span><span class="track"><i style="width:${val(rows)*100/Math.max(.001,val(groups[0][1]))}%"></i></span></button>`).join('')}
  </section><section class="card pad"><h2>Atvik eftir svæðum</h2><small>Fjöldi atvika eftir tegund og LBS-svæði</small>
  <div class="heat"><span></span>${kinds.map((k,i)=>`<span title="${k}" style="color:${colors[i]}">${icon(glyphs[i],20)}</span>`).join('')}
- ${areaRows.map(([name,rows])=>`<b>${name}</b>`+kinds.map((k,i)=>{
+ ${areaRows.map(([name,rows])=>`<b>${esc(name)}</b>`+kinds.map((k,i)=>{
  const n=rows.filter(r=>r.kind===i).length;
- return `<button title="${k} · ${name}" style="background:rgba(39,94,173,${.05+.9*n/peak});color:${n/peak>.55?'white':'#153455'}" onclick="drill({area:['${name}'],kind:${i}})">${n}</button>`}).join('')).join('')}</div>
+ return `<button title="${k} · ${esc(name)}" style="background:rgba(39,94,173,${.05+.9*n/peak});color:${n/peak>.55?'white':'#153455'}" data-area="${esc(name)}" onclick="drill({area:[this.dataset.area],kind:${i}})">${n}</button>`}).join('')).join('')}</div>
  <div class="legend">${kinds.map((k,i)=>`<span style="color:${colors[i]}">${icon(glyphs[i],16)} ${k}</span>`).join('')}</div></section></div>
+ <section class="card pad lift-card"><h2>Skæralyftur</h2>
+ <p>${num(sum(data,liftHours))} skæralyftustundir · Fjöldi lyfta × tímalengd atviks</p>
+ ${btn('Sjá atvik með skæralyftum','drill({minlifts:1})','ListFilter')}</section>
  <section class="card pad"><h2>Tengd mál</h2>${cases.map(([name,rows],i)=>`<button class="case line" onclick="caseView(${i})"><b>${esc(name)}</b><span>${rows.length} atvik · ${num(sum(rows,hours))} mannst. í stoppi</span>${icon('ChevronRight')}</button>`).join('')}</section>
- <p class="muted">Mannstundir í stoppi = fjöldi starfsmanna × mínútur í fullu stoppi / 60. Hafnaðar skráningar eru undanskildar tímamati. Hægari vinna er mæld sérstaklega. Atvik getur tengst fleiri en einu máli.</p>`;
+ <p class="muted">Mannstundir í stoppi = fjöldi starfsmanna × tímalengd vinnustopps með eða án færslu. Hafnaðar skráningar eru undanskildar tímamati. Hægari vinna er mæld sérstaklega. Atvik getur tengst fleiri en einu máli.</p>`;
 }
 function rankDrill(i){
  const groups=grouped(filtered(),group);
- const val=rows=>metric==='count'?rows.length:metric==='hours'?sum(rows,hours):rows.filter(r=>r.kind===0).length;
+ const val=rows=>metric==='count'?rows.length:metric==='hours'?sum(rows,hours):rows.filter(isStop).length;
  groups.sort((a,b)=>val(b[1])-val(a[1]));
- const key=groups[i][0];drill({[group==='ref'?'refExact':group]:group==='area'?[key]:key,...(metric==='stop'?{kind:0}:metric==='hours'?{stoppage:1}:{})});
+ const key=groups[i][0];drill({[group==='ref'?'refExact':group]:group==='area'?[key]:key,...(metric==='stop'?{stops:1}:metric==='hours'?{stoppage:1}:{})});
+}
+function timeSummary(r){
+ const total=totalTime(r.duration,r.efficiency);
+ if(r.duration==='')return 'Tími ómetinn';
+ return hoursText(r.duration)+' klst.'+(total===''?' · Afköst óskráð':' × '+hoursText(r.efficiency)+'% = '+hoursText(total)+' klst.');
 }
 function caseView(i){
  const [name,rows]=grouped(filtered(),'ref')[i];
  popup(name+' · Atburðarás',`<div class="pad"><h2>${rows.length} atvik · ${num(sum(rows,hours))} mannstundir í stoppi</h2>
- <p>${sum(rows.filter(active),r=>r.full)} mín. í fullu stoppi · ${sum(rows.filter(active),r=>r.slow)} mín. í hægari vinnu</p>
+ <p>${num(sum(rows,stopTime))} klst. í stoppi · ${num(sum(rows,slowTime))} klst. í hægari vinnu · ${num(sum(rows,liftHours))} skæralyftustundir</p>
  ${btn('Sía atvik eftir máli','dismiss(true);drill({refExact:grouped(filtered(),\'ref\')['+i+'][0]})','ListFilter')}
- ${[...rows].reverse().map(r=>`<button class="timeline" onclick="dismiss(true);review(${r.id})"><small>${stamp(r.created)} · ${uid(r)} · ${r.area}</small><b>${kinds[r.kind]} · ${r.count} starfsm.</b>${esc(r.desc)}<small>Fullt stopp ${r.full===''?'ómetið':r.full+' mín.'} · Hægari vinna ${r.slow===''?'ómetin':r.slow+' mín.'} · ${statusNames[r.status]}</small></button>`).join('')}</div>`);
+ ${[...rows].reverse().map(r=>`<button class="timeline" onclick="dismiss(true);review(${r.id})"><small>${stamp(r.created)} · ${uid(r)} · ${esc(areaLabel(r))}</small><b>${kinds[r.kind]} · ${r.count} starfsm.</b>${esc(r.desc)}<small>${timeSummary(r)} · ${statusNames[r.status]}</small></button>`).join('')}</div>`);
 }

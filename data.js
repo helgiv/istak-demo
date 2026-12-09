@@ -10,11 +10,36 @@ const stamp=s=>s?date(s)+' kl. '+s.slice(11,19):'Bíður sendingar';
 const short=s=>Number(s.slice(8,10))+'.'+Number(s.slice(5,7))+'.';
 const num=v=>v.toLocaleString('de-DE',{maximumFractionDigits:2});
 const uid=r=>'EVT-'+String(r.id).padStart(6,'0');
-const kinds=['Vinnustopp','Hægari vinna','Færsla milli svæða','Öryggistilvik'];
-const colors=['#ea642b','#4276d8','#16a398','#9b70c9'];
-const glyphs=['OctagonPause','Gauge','ArrowLeftRight','ShieldAlert'];
+// Persisted kind IDs stay stable even when the display order changes.
+const kinds=['Vinnustopp','Hægari vinna','Vinnustopp og færsla','Öryggistilvik','Umframvinna','Annað'];
+const productionKinds=[1,0,2,4,5];
+const colors=['#ea642b','#4276d8','#16a398','#9b70c9','#b8790f','#64748b'];
+const glyphs=['OctagonPause','Gauge','ArrowLeftRight','ShieldAlert','Clock3','Ellipsis'];
+const brand='<span class="mark"><i></i><i></i><i></i></span>ÍSTAK <span class="brand-name">| Flæðisskrá</span>';
 const statusNames=['Nýtt','Staðfest af hópstjóra','Þarf upplýsingar','Samþykkt','Hafnað','Lokað'];
-const areas=['S2.2H.N','S2.2H.S','S1.1H.A','S1.1H.V','S3.1H.A','S3.2H.V'];
+const areas=['S2.2H.N.201','S2.2H.S.218','S1.1H.C.109','S1.1H.M.116','S3.1H.N.104','S3.2H.M.223'];
+const areaLabel=r=>r.area||'LBS vantar';
+const allAreas=()=>[...new Set(state.rows.map(areaLabel))].sort((a,b)=>a.localeCompare(b,'is',{numeric:true}));
+const isStop=r=>r.kind===0||r.kind===2;
+function approvalBonus(r){
+ return r.status===3||(r.status===5&&!r.reason)||r.history.some(h=>h.diff.some(([key,,v])=>key==='status'&&v===statusNames[3]));
+}
+const earned=r=>1+Number(approvalBonus(r));
+function totalTime(duration,efficiency){
+ if(duration===''||efficiency==='')return '';
+ return Number((duration*efficiency/100).toFixed(9));
+}
+const hoursText=value=>Number(value).toLocaleString('de-DE',{maximumFractionDigits:6});
+function legacyFields(r){
+ if('duration' in r)return;
+ const hasFull=Number(r.full)>0,hasSlow=Number(r.slow)>0;
+ r.duration=hasFull||hasSlow?(Number(r.full)+Number(r.slow))/60:'';
+ r.efficiency=hasSlow?'':hasFull?0:100;
+ r.materials='';
+ r.lifts=0;
+ r.originalKind=r.original.kind===2?'Færsla milli svæða':kinds[r.original.kind];
+}
+const originalKind=r=>r.originalKind||kinds[r.original.kind];
 const subs=['Eigin vinna','Rafverk','Lagnateymi','Steypuverk','Innréttingar'];
 const teams=['Hópur A','Hópur B','Hópur C','Hópur D','Hópur E'];
 const phases=['Mótasmíði','Raflagnir','Loftræsing','Steypuvinna','Innveggir','Frágangur'];
@@ -23,7 +48,7 @@ const refTypes=['RFI','NOC','Fyrirmæli','Breyting','Annað'];
 const people=['Bjarni Ólafsson','Eva Jónsdóttir','Jón Þórsson','Rósa Eiríksdóttir'];
 const manager='Anna Björk',lead='Haukur Már';
 const initialTypes=['Vinnuslys','Næstum slys','Tjón á búnaði','Hættulegar aðstæður'].map(name=>({name,text:true,required:true,active:true}));
-const fields={kind:'Tegund',area:'LBS-svæði',count:'Starfsmenn',desc:'Lýsing',full:'Fullt stopp (mín.)',slow:'Hægari vinna (mín.)',moved:'Færsla milli svæða',to:'Áfangasvæði',sub:'Undirverktaki',team:'Vinnuhópur',phase:'Verkþáttur',cause:'Líkleg orsök',refs:'Tengd mál',notes:'Athugasemdir verkstjóra',safety:'Öryggisflokkur',status:'Staða',answer:'Svar við fyrirspurn',question:'Beiðni um upplýsingar',reason:'Ástæða höfnunar'};
+const fields={kind:'Tegund',area:'LBS-svæði',count:'Starfsmenn',desc:'Lýsing',materials:'Efni og tæki',lifts:'Fjöldi skæralyfta',duration:'Tímalengd (klst.)',efficiency:'Afköst (%)',full:'Fullt stopp (mín.)',slow:'Hægari vinna (mín.)',moved:'Færsla milli svæða',to:'Áfangasvæði',sub:'Undirverktaki',team:'Vinnuhópur',phase:'Verkþáttur',cause:'Líkleg orsök',refs:'Tengd mál',notes:'Athugasemdir verkstjóra',safety:'Öryggisflokkur',status:'Staða',answer:'Svar við fyrirspurn',question:'Beiðni um upplýsingar',reason:'Ástæða höfnunar'};
 function display(k,v){
  if(v==null||v==='')return '—';
  if(k==='kind')return kinds[v];
@@ -32,7 +57,7 @@ function display(k,v){
  if(k==='refs')return v.join(', ')||'—';
  return String(v);
 }
-function empty(){return {kind:0,area:areas[0],count:1,desc:'',full:'',slow:'',moved:false,to:'',sub:'',team:'',phase:'',cause:'',refs:[],notes:'',safety:'',status:0,answer:'',question:'',reason:''}}
+function empty(){return {kind:0,area:'',count:1,desc:'',materials:'',lifts:0,duration:'',efficiency:100,full:'',slow:'',moved:false,to:'',sub:'',team:'',phase:'',cause:'',refs:[],notes:'',safety:'',status:0,answer:'',question:'',reason:''}}
 function changes(r,values,by,action,when=now()){
  const diff=[];
  for(const k of Object.keys(fields))if(k in values && JSON.stringify(r[k])!==JSON.stringify(values[k])){
@@ -52,16 +77,16 @@ function samples(){
  const volumes=[4,6,3,7,5,2,4,5,8,4,6,3,5,6];
  for(let d=0;d<14;d++)for(let j=0;j<volumes[d];j++){
   const i=rows.length, latest=d===13&&j===5;
-  const kind=latest?0:i%13===2?3:[0,0,0,1,1,2][rand(6)];
+  const kind=latest?0:i%13===2?3:i%11===0?4:i%17===3?5:[0,0,0,1,1,2][rand(6)];
   const cause=latest?0:[0,0,0,1,1,2,3,4,5][rand(9)];
-  const recurring=cause===0&&kind!==3;
+  const recurring=cause===0&&kind!==3&&kind!==4&&kind!==5;
   const a=latest?0:recurring?j%2:rand(6);
   const t=rand(5);
   const base=Date.parse(offset(d-13));
   const morning=Math.max(0,Math.min(7*3600000,Date.now()-base-90*60000));
   const elapsed=d===13?morning+Math.floor((Date.now()-base-morning)*(j+1)/7):(425+j*68+rand(24))*60000;
   const created=new Date(base+elapsed).toISOString();
-  const val={kind,area:areas[a],count:latest?7:2+rand(7),desc:kind===3?'Hlíf losnaði við flutning á búnaði. Svæðið var afmarkað.':descriptions[cause],safety:kind===3?'Næstum slys':'',moved:kind===2};
+  const val={kind,area:areas[a],count:latest?7:2+rand(7),desc:kind===3?'Hlíf losnaði við flutning á búnaði. Svæðið var afmarkað.':kind===4?'Aukavinna við frágang á nýju lagnagati.':kind===5?'Breytt vinnuröð við afhendingu.':descriptions[cause],safety:kind===3?'Næstum slys':'',moved:kind===2};
   const row=create(115+i,val,created,people[i%4],new Date(Math.min(Date.now(),base+elapsed+3000)).toISOString());
   const status=d===13?[3,1,2,0,1,0][j]:d===12&&j<2?1:d===11&&j===0?2:i%17===0?4:i%3===0?5:3;
   const then=m=>new Date(Math.min(Date.now(),base+elapsed+m*60000)).toISOString();
@@ -69,7 +94,7 @@ function samples(){
   if(status===2)changes(row,{status:2,question:'Hvaða hópur var á svæðinu og hversu lengi? '},manager,'Óskað eftir upplýsingum',then(5));
   if(status>=3){
    const refs=recurring?['RFI-042']:kind===3?[]:[['NOC-012','Fyrirmæli-17','RFI-028','Breyting-08','RFI-053'][rand(5)]];
-   changes(row,{status:status===5?3:status,sub:subs[t],team:teams[t],phase:recurring?'Innveggir':phases[t],cause:kind===3?'Aðgengi':causes[cause],full:kind===0?15+15*rand(5):0,slow:kind===1?20+10*rand(6):0,to:kind===2?areas[(a+1)%6]:'',refs,reason:status===4?'Tvöföld skráning.':'',notes:recurring?'Bíðum eftir uppfærðri teikningu frá hönnuði.':''},manager,status===4?'Skráningu hafnað':'Skráning samþykkt',then(15));
+   changes(row,{status:status===5?3:status,sub:subs[t],team:teams[t],phase:recurring?'Innveggir':phases[t],cause:kind===3?'Aðgengi':causes[cause],duration:kind===3?'':(1+rand(6))/4,efficiency:isStop(row)?0:kind===1?75:100,lifts:i%4===0?2:0,materials:i%4===0?'Tvær skæralyftur':'',to:kind===2?areas[(a+1)%6]:'',refs,reason:status===4?'Tvöföld skráning.':'',notes:recurring?'Bíðum eftir uppfærðri teikningu frá hönnuði.':''},manager,status===4?'Skráningu hafnað':'Skráning samþykkt',then(15));
    if(status===5)changes(row,{status:5},manager,'Atviki lokað',then(36));
   }
   rows.push(row);
@@ -94,6 +119,7 @@ async function transact(edit){
   let updated;
   const get=store.get('project');get.onsuccess=()=>{
    updated=get.result||{rows:samples(),sampleDay:today(),types:initialTypes,requireLead:false,mode:'Valmynd',revision:0};
+   updated.rows.forEach(legacyFields);
    if(edit&&state&&updated.revision!==state.revision){tx.abort();return}
    if(edit)edit(updated);
    if(edit||!get.result){updated.revision++;store.put(updated,'project')}

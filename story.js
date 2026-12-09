@@ -16,9 +16,9 @@ function present(index=0){
  <div class="proportion"><i style="width:${ratio}%"></i></div>
  <p>${num(impact)} af ${num(total)} mannstundum á tímabilinu</p>
  </div><div class="storyareas"><h2>${linked.length} af ${rows.length} atvikum</h2>
- ${shown.map(([area,arr])=>`<button onclick="storyDrill(${index},'${area}')"><div class="line"><span>${area}</span><b>${arr.length} atvik</b></div><div class="proportion"><i style="width:${100*arr.length/peak}%"></i></div></button>`).join('')}
+ ${shown.map(([area,arr])=>`<button data-area="${esc(area)}" onclick="storyDrill(${index},this.dataset.area)"><div class="line"><span>${esc(area)}</span><b>${arr.length} atvik</b></div><div class="proportion"><i style="width:${100*arr.length/peak}%"></i></div></button>`).join('')}
  </div></div>
- <div class="storybottom"><div>${icon('Clock3',23)}<b>${sum(linked.filter(active),r=>r.full)} mín.</b> í fullu stoppi</div><div>${icon('Gauge',23)}<b>${sum(linked.filter(active),r=>r.slow)} mín.</b> í hægari vinnu</div></div>
+ <div class="storybottom"><div>${icon('Clock3',23)}<b>${num(sum(linked,stopTime))} klst.</b> í fullu stoppi</div><div>${icon('Gauge',23)}<b>${num(sum(linked,slowTime))} klst.</b> í hægari vinnu</div></div>
  <div class="line"><p class="muted">Sýnigögn · Tímamat útilokar hafnaðar færslur. Sama atvik getur tengst fleiri málum.</p>
  ${btn('Skoða atburðarás','dismiss(true);caseView('+index+')','History','primary')}</div>
  </div>`);
@@ -27,13 +27,6 @@ function present(index=0){
 function storyDrill(i,area){
  const key=grouped(filtered(),'ref')[i][0];
  dismiss(true);drill({refExact:key,area:[area]});
-}
-function liveImpact(){
- const form=$('reviewForm');
- if(!form)return;
- const val=form.elements.full.value;
- const count=form.elements.count.value;
- $('live').textContent=val===''||!count?'Skráðu lengd stopps til að sjá áhrifin.':num(+count*+val/60)+' mannstundir í fullu stoppi · '+count+' × '+val+' mín.';
 }
 function ringClick(e){
  const box=e.currentTarget.getBoundingClientRect();

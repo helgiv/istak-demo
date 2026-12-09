@@ -13,7 +13,18 @@
 .field-choices{display:grid;gap:10px}
 .choice,.field-row{justify-content:flex-start;width:100%;text-align:left}
 .choice{border-radius:14px;gap:15px;min-height:80px;padding:15px;font-size:18px;box-shadow:0 2px 4px #11233b05;border-color:var(--line)}
-.choice:last-child{margin-top:6px;border-color:#dfd1ef;background:#fbf9ff}
+.field-title{margin-bottom:14px}
+.field-title h1{margin:0}
+.prik,.reward-note,.reward-total{color:#80520b;background:#fff2d6;border:1px solid #efdbab;border-radius:24px;padding:8px 12px}
+.reward-total{display:inline-block;font-size:24px;font-weight:700}
+.reward-row{padding:13px 0;border-bottom:1px solid var(--line);font-size:14px}
+.safety-link{margin-top:12px;width:100%;color:#644394;border-color:#dfd1ef;background:#fbf9ff;min-height:48px;font-size:16px}
+.field-top .brand{font-size:19px;gap:6px}
+.field-top .brand-name{font-size:16px}
+.field-top .signal{font-size:13px;padding:9px 11px;gap:6px}
+.field-main .choice small{line-height:1.32}
+.field-view .lbs-grid input,.field-view .lbs-grid select{width:100%}
+@media(max-width:365px){.field-top .brand .mark{display:none}.field-top .brand-name{font-size:14px}.field-top .signal{font-size:12px}}
 .choice:active,.choice:hover{background:#e8eff9}
 .symbol{border-radius:12px;display:grid;place-items:center;flex:none;width:48px;height:48px}
 .field-view small{font-weight:400}
