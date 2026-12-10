@@ -72,8 +72,14 @@ function liveImpact(){
  const count=form.elements.count.valueAsNumber;
  const total=error||!form.elements.count.validity.valid?'':timeLoss({count,duration,efficiency});
  $('totalTime').textContent=total===''?'—':hoursText(total);
- $('live').textContent=error||(total===''?'Heildartímatap = fjöldi starfsmanna × tímalengd × (1 − afköst / 100).':
-  `${count} × ${hoursText(duration)} klst. × (1 − ${hoursText(efficiency)}%) = ${hoursText(total)} klst. · ${hoursText(total/count)} klst. á mann`);
+ if(total===''){
+  $('live').textContent=error||'Heildartímatap = fjöldi starfsmanna × tímalengd × (1 − afköst / 100).';
+  return;
+ }
+ const singular=n=>n%10===1&&n%100!==11;
+ const staff=singular(count)?'starfsmaður':'starfsmenn';
+ const unit=singular(total)?'mannstund':'mannstundir';
+ $('live').textContent=`${count} ${staff} × ${hoursText(duration)} klst. × (1 − ${hoursText(efficiency)}%) = ${hoursText(total)} ${unit} samtals`;
 }
 function register(selectedKind){
  popup(selectedKind===undefined?'Skrá atvik':kinds[selectedKind],`<form id="newForm" class="pad" onsubmit="newRecord(event)">
